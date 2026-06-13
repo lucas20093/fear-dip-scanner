@@ -5,3 +5,4 @@ numpy
 anthropic
 streamlit
 python-dotenv
+plotly

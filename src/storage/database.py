@@ -1,9 +1,9 @@
 """
 SQLite storage layer.
-Creates and manages three tables:
-  - scans    : one row per time the scanner was run
-  - signals  : one row per ticker per scan, with its signal data
-  - analyses : Claude's AI analysis for each flagged ticker
+Tables:
+  - scans    : one row per scanner run
+  - signals  : one row per ticker per scan (includes quant indicators)
+  - analyses : Claude's AI analysis for flagged tickers
 """
 
 import sqlite3
@@ -15,12 +15,12 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "fear_dip.db")
 
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row  # lets us access columns by name
+    conn.row_factory = sqlite3.Row
     return conn
 
 
 def init_db() -> None:
-    """Create tables if they don't already exist."""
+    """Create tables if they don't already exist. Safe to call repeatedly."""
     with _connect() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS scans (
@@ -36,6 +36,10 @@ def init_db() -> None:
                 date         TEXT NOT NULL,
                 daily_return REAL NOT NULL,
                 z_score      REAL NOT NULL,
+                rsi          REAL,
+                pct_b        REAL,
+                vol_ratio    REAL,
+                fear_score   REAL,
                 flagged      INTEGER NOT NULL,
                 FOREIGN KEY (scan_id) REFERENCES scans(id)
             )
@@ -50,10 +54,15 @@ def init_db() -> None:
                 FOREIGN KEY (scan_id) REFERENCES scans(id)
             )
         """)
+        # Add new quant columns to existing DBs that predate Phase 5
+        for col, typ in [("rsi","REAL"), ("pct_b","REAL"), ("vol_ratio","REAL"), ("fear_score","REAL")]:
+            try:
+                conn.execute(f"ALTER TABLE signals ADD COLUMN {col} {typ}")
+            except Exception:
+                pass  # column already exists
 
 
 def create_scan() -> int:
-    """Insert a new scan record and return its id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO scans (run_at) VALUES (?)",
@@ -63,12 +72,12 @@ def create_scan() -> int:
 
 
 def save_signal(scan_id: int, signal: dict) -> None:
-    """Save one ticker's signal result to the database."""
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO signals (scan_id, symbol, date, daily_return, z_score, flagged)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO signals
+              (scan_id, symbol, date, daily_return, z_score, rsi, pct_b, vol_ratio, fear_score, flagged)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 scan_id,
@@ -76,13 +85,16 @@ def save_signal(scan_id: int, signal: dict) -> None:
                 signal["date"],
                 signal["daily_return"],
                 signal["z_score"],
+                signal.get("rsi"),
+                signal.get("pct_b"),
+                signal.get("vol_ratio"),
+                signal.get("fear_score"),
                 1 if signal["flagged"] else 0,
             ),
         )
 
 
-def get_recent_signals(n: int = 20) -> list:
-    """Return the n most recent signal rows, newest first."""
+def get_recent_signals(n: int = 200) -> list:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM signals ORDER BY id DESC LIMIT ?", (n,)
@@ -91,7 +103,6 @@ def get_recent_signals(n: int = 20) -> list:
 
 
 def save_analysis(scan_id: int, symbol: str, analysis: str) -> None:
-    """Save Claude's analysis text for a flagged ticker."""
     with _connect() as conn:
         conn.execute(
             "INSERT INTO analyses (scan_id, symbol, created_at, analysis) VALUES (?, ?, ?, ?)",
@@ -99,10 +110,18 @@ def save_analysis(scan_id: int, symbol: str, analysis: str) -> None:
         )
 
 
-def get_recent_analyses(n: int = 10) -> list:
-    """Return the n most recent AI analyses, newest first."""
+def get_recent_analyses(n: int = 20) -> list:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM analyses ORDER BY id DESC LIMIT ?", (n,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_scan_history(limit: int = 10) -> list:
+    """Return the most recent scan records."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM scans ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(row) for row in rows]
