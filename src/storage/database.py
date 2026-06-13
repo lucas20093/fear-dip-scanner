@@ -1,13 +1,79 @@
 """
 SQLite storage layer.
-Phase 1 will implement:
-  - init_db(): create tables (scans, signals, analyses)
-  - save_signal(signal): insert a new signal row
-  - save_analysis(analysis): insert Claude's analysis for a ticker
-  - get_recent_signals(n): fetch the n most recent signals
+Creates and manages two tables:
+  - scans   : one row per time the scanner was run
+  - signals : one row per ticker per scan, with its signal data
 """
 
+import sqlite3
+import os
+from datetime import datetime
 
-def placeholder() -> str:
-    """Temporary stub — replace in Phase 1."""
-    return "database layer not yet implemented"
+DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "fear_dip.db")
+
+
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row  # lets us access columns by name
+    return conn
+
+
+def init_db() -> None:
+    """Create tables if they don't already exist."""
+    with _connect() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS scans (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_at  TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS signals (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_id      INTEGER NOT NULL,
+                symbol       TEXT NOT NULL,
+                date         TEXT NOT NULL,
+                daily_return REAL NOT NULL,
+                z_score      REAL NOT NULL,
+                flagged      INTEGER NOT NULL,
+                FOREIGN KEY (scan_id) REFERENCES scans(id)
+            )
+        """)
+
+
+def create_scan() -> int:
+    """Insert a new scan record and return its id."""
+    with _connect() as conn:
+        cursor = conn.execute(
+            "INSERT INTO scans (run_at) VALUES (?)",
+            (datetime.utcnow().isoformat(),),
+        )
+        return cursor.lastrowid
+
+
+def save_signal(scan_id: int, signal: dict) -> None:
+    """Save one ticker's signal result to the database."""
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO signals (scan_id, symbol, date, daily_return, z_score, flagged)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                scan_id,
+                signal["symbol"],
+                signal["date"],
+                signal["daily_return"],
+                signal["z_score"],
+                1 if signal["flagged"] else 0,
+            ),
+        )
+
+
+def get_recent_signals(n: int = 20) -> list:
+    """Return the n most recent signal rows, newest first."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM signals ORDER BY id DESC LIMIT ?", (n,)
+        ).fetchall()
+        return [dict(row) for row in rows]
