@@ -1,8 +1,9 @@
 """
 SQLite storage layer.
-Creates and manages two tables:
-  - scans   : one row per time the scanner was run
-  - signals : one row per ticker per scan, with its signal data
+Creates and manages three tables:
+  - scans    : one row per time the scanner was run
+  - signals  : one row per ticker per scan, with its signal data
+  - analyses : Claude's AI analysis for each flagged ticker
 """
 
 import sqlite3
@@ -36,6 +37,16 @@ def init_db() -> None:
                 daily_return REAL NOT NULL,
                 z_score      REAL NOT NULL,
                 flagged      INTEGER NOT NULL,
+                FOREIGN KEY (scan_id) REFERENCES scans(id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS analyses (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_id    INTEGER NOT NULL,
+                symbol     TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                analysis   TEXT NOT NULL,
                 FOREIGN KEY (scan_id) REFERENCES scans(id)
             )
         """)
@@ -75,5 +86,23 @@ def get_recent_signals(n: int = 20) -> list:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM signals ORDER BY id DESC LIMIT ?", (n,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def save_analysis(scan_id: int, symbol: str, analysis: str) -> None:
+    """Save Claude's analysis text for a flagged ticker."""
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO analyses (scan_id, symbol, created_at, analysis) VALUES (?, ?, ?, ?)",
+            (scan_id, symbol, datetime.utcnow().isoformat(), analysis),
+        )
+
+
+def get_recent_analyses(n: int = 10) -> list:
+    """Return the n most recent AI analyses, newest first."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM analyses ORDER BY id DESC LIMIT ?", (n,)
         ).fetchall()
         return [dict(row) for row in rows]
