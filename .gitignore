@@ -17,6 +17,9 @@ __pycache__/
 *.pyd
 .Python
 
+# Scheduler logs
+logs/
+
 # Editor / OS noise
 .DS_Store
 .vscode/

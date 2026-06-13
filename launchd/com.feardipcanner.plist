@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.feardipcanner</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/lucasyang/Desktop/Everything/Claude Code Projects/fear-dip-scanner/venv/bin/python</string>
+        <string>/Users/lucasyang/Desktop/Everything/Claude Code Projects/fear-dip-scanner/scheduler.py</string>
+    </array>
+
+    <!-- Start automatically when you log in -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Restart if it ever crashes -->
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Logs go here -->
+    <key>StandardOutPath</key>
+    <string>/Users/lucasyang/Desktop/Everything/Claude Code Projects/fear-dip-scanner/logs/scheduler.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/lucasyang/Desktop/Everything/Claude Code Projects/fear-dip-scanner/logs/scheduler_error.log</string>
+</dict>
+</plist>

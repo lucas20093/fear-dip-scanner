@@ -14,5 +14,8 @@ class _Config:
     ALPACA_SECRET_KEY: str = os.getenv("ALPACA_SECRET_KEY", "")
     FMP_API_KEY: str = os.getenv("FMP_API_KEY", "")
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
+    EMAIL_SENDER: str = os.getenv("EMAIL_SENDER", "")
+    EMAIL_PASSWORD: str = os.getenv("EMAIL_PASSWORD", "")
+    EMAIL_RECIPIENT: str = os.getenv("EMAIL_RECIPIENT", "")
 
 cfg = _Config()

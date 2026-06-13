@@ -9,6 +9,7 @@ from src.strategy.buy_the_dip import evaluate
 from src.storage.database import init_db, create_scan, save_signal, save_analysis
 from src.data.fmp import get_news
 from src.analysis.claude import analyze_ticker
+from src.notifier import send_alert
 
 WATCHLIST = [
     "AAPL",  "MSFT",  "GOOGL", "AMZN", "NVDA",
@@ -89,6 +90,11 @@ def run_scan(force_analyze: str = None, progress_callback=None) -> dict:
                     analyses[sym] = analysis
             except Exception as e:
                 log(f"  {sym}: analysis failed — {e}")
+
+    # Send email if anything was flagged
+    if flagged:
+        log(f"  Sending email alert for {len(flagged)} flagged ticker(s)...")
+        send_alert(flagged, analyses)
 
     return {
         "scan_id": scan_id,
