@@ -1,0 +1,7 @@
+alpaca-py
+requests
+pandas
+numpy
+anthropic
+streamlit
+python-dotenv
