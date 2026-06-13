@@ -10,7 +10,7 @@ from config import cfg
 FMP_BASE = "https://financialmodelingprep.com/api/v3"
 
 
-def _get(endpoint: str, params: dict = None) -> dict | list:
+def _get(endpoint: str, params: dict = None):
     """Make a GET request to FMP and return parsed JSON."""
     params = params or {}
     params["apikey"] = cfg.FMP_API_KEY
@@ -19,9 +19,9 @@ def _get(endpoint: str, params: dict = None) -> dict | list:
     return response.json()
 
 
-def get_profile(symbol: str) -> dict:
-    """Return basic company profile (name, market cap, sector, PE ratio, etc.)."""
-    data = _get(f"profile/{symbol}")
+def get_quote(symbol: str) -> dict:
+    """Return latest quote (price, market cap, PE ratio, change %) for a ticker."""
+    data = _get(f"quote/{symbol}")
     if not data:
         return {}
     return data[0]

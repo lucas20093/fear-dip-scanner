@@ -39,13 +39,13 @@ def check_fmp() -> bool:
         print("  FAIL: FMP")
         return False
     try:
-        from src.data.fmp import get_profile
-        profile = get_profile("AAPL")
+        from src.data.fmp import get_quote
+        profile = get_quote("AAPL")
         if not profile:
             raise ValueError("Empty response — key may be invalid or rate-limited")
-        print(f"  Company    : {profile.get('companyName')}")
-        print(f"  Market cap : ${profile.get('mktCap', 0) / 1e12:.2f}T")
-        print(f"  Sector     : {profile.get('sector')}")
+        print(f"  Company    : {profile.get('name')}")
+        print(f"  Price      : ${profile.get('price')}")
+        print(f"  PE ratio   : {profile.get('pe')}")
         print("  PASS: FMP")
         return True
     except Exception as e:
